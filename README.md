@@ -37,8 +37,25 @@ Eject the microSD/USB drive, boot into stock Ubuntu 16.04, and run:
 sudo bash uninstall.sh
 ```
 
-## Track 2: Experimental BIOS Unlock & Firmware Research
+## Track 2: Full UEFI Secure Boot Unlock (Hardware-Verified!)
 
-See [docs/FIRMWARE_MAP.md](docs/FIRMWARE_MAP.md) for the complete hardware and UEFI reverse-engineering map (`MX25U6473F` 1.8V SPI chip, Intel TXE per-unit `AFSP` HMAC keys, why wiping `PK` in `_FDC` fails, and the `BdsDxe` `Administer Secure Boot` patcher in `tools/deeplens_obb_patcher.py`).
+If you have a **CH341A + 1.8V SPI adapter** and want to install **Ubuntu 24.04, Debian, Proxmox, or any modern x86-64 OS** directly with a modern Linux 6.x kernel, `tools/deeplens_obb_patcher.py` is **hardware-verified on retail AWS DeepLens (`DEEPCAM-MB REV:2.0`)**:
+
+1. Dump your own unit's 8 MB `MX25U6473F` chip twice with `flashrom` (confirm matching SHA-256 and `Status Register = 0x40`):
+   ```bash
+   flashrom -p ch341a_spi -c "MX25U6435E/F" -r stock_backup.bin
+   ```
+2. Patch **only** your own dump (preserves your CPU-unique Intel TXE `AFSP` keys):
+   ```bash
+   python3 tools/deeplens_obb_patcher.py stock_backup.bin unlocked_bios.bin
+   ```
+3. Flash `unlocked_bios.bin` back and verify with `flashrom`:
+   ```bash
+   flashrom -p ch341a_spi -c "MX25U6435E/F" -w unlocked_bios.bin
+   ```
+4. Boot into UEFI Front Page (`F2`/`Esc`) -> **`Administer Secure Boot`** -> set **`Enforce Secure Boot`** to **`<Disabled>`** -> press **`F10`** to Save & Reset.
+5. **`Secure Boot Status`** now stays **`Disabled`** permanently and you can boot any standard x86-64 USB installer!
+
+See [docs/FIRMWARE_MAP.md](docs/FIRMWARE_MAP.md) for the complete hardware and UEFI reverse-engineering map (`MX25U6473F` 1.8V SPI chip, Intel TXE per-unit `AFSP` HMAC keys, why wiping `PK` in `_FDC` fails, and the exact 4-byte `BdsDxe` + `VariableRuntimeDxe` patch).
 
 > **Warning:** Never flash another DeepLens's BIOS `.bin` onto your board. Each unit seals its `AFSP` NVRAM (`0x6ff000`) with a CPU-unique Intel TXE key. Always dump your own chip twice (matching SHA-256) with a **1.8V SPI adapter** before modifying anything.

@@ -38,8 +38,13 @@ Reverse-engineering notes gathered from two retail AWS DeepLens units (`bios1.bi
   ```
 * **Signed capsule updater:** `/EFI/ubuntu/fwupx64.efi` (65 KB).
 
-## 5. Track 2: `BdsDxe` `Administer Secure Boot` Patch (`tools/deeplens_obb_patcher.py`)
+## 5. Track 2: Full Secure Boot Unlock Patch (`tools/deeplens_obb_patcher.py`) — Hardware-Verified
 
-Inside the decompressed `OBB` firmware volume (`0x3860a8`), `BdsDxe` (`PE32` at `decomp+0x0e441c`) contains a helper function at `PE+0x24fac` that reads `AdministerSecureBoot` via `gRT->GetVariable` and returns `bl` (`0` = hidden, `1` = visible) at `PE+0x24ff8` (`8a c3` -> `mov al, bl`).
+Apollo Lake Boot Guard on AWS DeepLens does **not** reject modifications to the compressed `OBB` firmware volume (`0x3860a8`). Inside the decompressed 6,918,160-byte `OBB` volume, there are **exactly two** places that check the hidden `AdministerSecureBoot` NVRAM variable:
 
-Patching those 2 bytes (`8a c3` -> `b0 01`, `mov al, 1`) forces the Front Page UI to always display **`Administer Secure Boot`**, while leaving `IFD`, `IBB`, `TXE`, and per-unit `AFSP` completely untouched.
+| Driver | Offset | Original Bytes | Patched Bytes | Effect |
+| :--- | :--- | :--- | :--- | :--- |
+| **`BdsDxe`** | `PE+0x24ff8` (`decomp+0x109414`) | `8a c3` (`mov al, bl`) | `b0 01` (`mov al, 1`) | Unhides **`Administer Secure Boot`** in the UEFI Front Page |
+| **`VariableRuntimeDxe`** | `PE+0x79e3` (`decomp+0x13e8ae`) | `8a c3` (`mov al, bl`) | `b0 01` (`mov al, 1`) | Allows saving **`Enforce Secure Boot = <Disabled>`** cleanly across reboots |
+
+Patching only these 4 bytes and recompressing `OBB` with standard UEFI LZMA1 (`props=0x5d`, 16 MB dict, exact 64-bit uncompressed length in header) leaves `IFD`, `IBB`, `TXE`, and per-unit `AFSP` (`0x6ff000`–`0x7fefff`) completely untouched and unlocks Secure Boot permanently.
