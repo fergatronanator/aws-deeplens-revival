@@ -46,3 +46,21 @@ Verified on retail AWS DeepLens (`DEEPCAM-MB REV:2.0`, `MX25U6473F` 1.8V SPI) bo
 * [tools/deeplens_unlock.py](tools/deeplens_unlock.py) — 1-command interactive 2-stage CH341A unlocker.
 * [tools/deeplens_obb_patcher.py](tools/deeplens_obb_patcher.py) — Standalone offline 4-byte `OBB` patcher (`BdsDxe+0x24ff8` + `VariableRuntimeDxe+0x79e3`).
 * [install-alpine.sh](install-alpine.sh) & [uninstall.sh](uninstall.sh) — Zero-hardware reversible Alpine Linux `pivot_root` kit.
+## Post-Install Fixes for Modern Linux (Ubuntu 24.04 / Linux 6.8+)
+
+After unlocking Secure Boot and installing Ubuntu 24.04 LTS (or Debian/Proxmox), apply these 3 one-line fixes for a rock-solid, zero-Oops headless server:
+
+```bash
+# 1. Eliminate boot-time kernel Oops from the TI audio codec (i2c-10TI3100:00)
+echo "blacklist snd_soc_tlv320aic31xx" | sudo tee /etc/modprobe.d/blacklist-deeplens-audio.conf
+sudo update-initramfs -u
+
+# 2. Prevent hard hang on s2idle suspend (firmware has no ACPI S3 deep sleep)
+sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target
+
+# 3. Fix reboot/shutdown stall on Apollo Lake InsydeH2O 1.0.3
+sudo sed -i 's/GRUB_CMDLINE_LINUX_DEFAULT="\([^"]*\)"/GRUB_CMDLINE_LINUX_DEFAULT="\1 reboot=pci"/' /etc/default/grub
+sudo update-grub
+```
+
+> **Built-In 4MP Camera Note:** Wi-Fi 5 (`wls1`), Intel HD 500 QuickSync (`/dev/dri/renderD128`), eMMC, microSD, USB 3.0, and HDMI all work natively on Ubuntu 24.04. The built-in 4MP camera (`GEO Semi Condor 29fe:b00c`) does **not** stream out of the box on mainline Linux 6.x because it needs firmware uploaded via `mxcam` *and* a custom `uvcvideo` kernel patch for GEO Semi's `MUX` GUID (`0058554d-0000-0010-8000-00aa00389b71`). If you want to experiment with it later, copy `/opt/awscam/camera/` off your stock eMMC **before** wiping it (see [docs/BIOS_DEEP_DIVE.md](docs/BIOS_DEEP_DIVE.md)).

@@ -96,3 +96,25 @@ If you do **not** have an SPI programmer, you can still run modern **Alpine Linu
    sudo reboot
    ```
 3. Eject the microSD/USB anytime to fall straight back to stock Ubuntu 16.04.
+---
+
+## Post-Install Compatibility Checklist (Ubuntu 24.04 / Linux 6.8+)
+
+Before wiping the stock Ubuntu 16.04 eMMC (optional):
+* Copy `/opt/awscam/camera/` (`mxcam`, `mxuvc`, and `fw/`) to a USB drive if you ever plan to work on the built-in 4MP camera (`29fe:b00c`). On mainline Linux 6.x, `mxcam` boots the camera into `29fe:4d53`, but mainline `uvcvideo` rejects GEO Semi's proprietary `MUX` GUID (`0058554d-0000-0010-8000-00aa00389b71`), so live streaming requires a `uvcvideo` kernel patch or a UVC-only camera JSON config.
+
+After installing Ubuntu 24.04 LTS:
+1. **Fix boot-time kernel Oops (`snd_soc_tlv320aic31xx`):**
+   ```bash
+   echo "blacklist snd_soc_tlv320aic31xx" | sudo tee /etc/modprobe.d/blacklist-deeplens-audio.conf
+   sudo update-initramfs -u
+   ```
+2. **Disable `s2idle` suspend (prevents hard hang):**
+   ```bash
+   sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target
+   ```
+3. **Fix reboot/shutdown stall (`reboot=pci`):**
+   ```bash
+   sudo sed -i 's/GRUB_CMDLINE_LINUX_DEFAULT="\([^"]*\)"/GRUB_CMDLINE_LINUX_DEFAULT="\1 reboot=pci"/' /etc/default/grub
+   sudo update-grub
+   ```

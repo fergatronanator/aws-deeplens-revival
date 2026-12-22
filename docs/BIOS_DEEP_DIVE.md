@@ -197,7 +197,7 @@ SPI Configuration is locked down.
    ```bash
    sudo /opt/deeplens-cam/mxcam boot      /opt/deeplens-cam/fw/gc6500_ddrboot_no_audio_fw.img      /opt/deeplens-cam/fw/app_2ch.json      /opt/deeplens-cam/fw/sensor_ov4689_intelAI_le.bin
    ```
-   The camera immediately re-enumerates as `29fe:4d53` (`GEO Semi Condor`, UVC 1.10) on `/dev/video0` (supports `NV12` / `GREY` up to `2688x1520` @ 30fps). Wrap that command in a `oneshot` systemd unit (`deeplens-camera.service`) to bring `/dev/video0` up automatically on every boot.
+   The camera immediately re-enumerates as `29fe:4d53` (`GEO Semi Condor`, UVC 1.10) on `/dev/video0`, **however** mainline Linux 6.x `uvcvideo` rejects its primary interface `1-3:1.1` with `Unknown video format 0058554d-0000-0010-8000-00aa00389b71` (GEO Semi's proprietary `MUX` GUID). As a result, `mxuvc` fails with `EINVAL (22)` and plain `v4l2-ctl` times out with 0 frames unless `uvcvideo` is patched to accept the `MUX` GUID (as Amazon did in `4.13.0-1007-deeplens`) or a UVC-only camera JSON config is supplied.
 
 4. **Thermals:**
    The DeepLens is **completely fanless** (passive aluminum heatsink) and idles around **35–36 °C** on Ubuntu Server 24.04.5 LTS.
