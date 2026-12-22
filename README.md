@@ -1,61 +1,47 @@
 # AWS DeepLens Revival Kit
 
-Turn an abandoned **AWS DeepLens** (Intel Atom x5 Apollo Lake, 8 GB LPDDR4, 16 GB eMMC, dual-band Wi-Fi, micro-HDMI, 3x USB) from end-of-life Ubuntu 16.04 into a modern **Alpine Linux** mini-PC in ~10 minutes — **no soldering, no BIOS flasher, and zero brick risk**.
+Turn an abandoned **AWS DeepLens** (Intel Atom x5 Apollo Lake, 8 GB LPDDR4, 16 GB eMMC, microSD, 3x USB, micro-HDMI, dual-band Wi-Fi) into a modern Raspberry Pi replacement — with **two hardware-verified paths**:
 
-## How It Works (Zero-Hardware `pivot_root`)
+1. **Track 1 — Zero-Hardware `pivot_root` (Alpine Linux 3.25+):** No programmer, no case opening, zero brick risk. Eject the microSD/USB anytime to revert to stock Ubuntu 16.04.
+2. **Track 2 — Full UEFI Secure Boot Unlock (Ubuntu 24.04 LTS / Debian / Proxmox / Any OS):** Hardware-verified 4-byte `OBB` patch (`BdsDxe` + `VariableRuntimeDxe`) wrapped in a 1-command 2-stage Python tool (`tools/deeplens_unlock.py`) that preserves each unit's CPU-unique Intel TXE `AFSP` keys.
 
-AWS DeepLens ships with UEFI Secure Boot locked to an AWS-signed 50.4 MB Unified Kernel Image (`/EFI/Boot/BOOTX64.efi`, Linux kernel `4.13.0-1007-deeplens`, no GRUB). Modern `systemd` distros (Ubuntu 22.04/24.04) fail on kernel `4.13`, but **Alpine Linux (OpenRC)** runs cleanly and uses ~49 MB of RAM.
+> **Full Technical & Beginner Writeup:** Read [docs/UNLOCK_GUIDE.md](docs/UNLOCK_GUIDE.md) for every hardware identifier, flag, offset, and step-by-step walkthrough.
 
-Because `BOOTX64.efi` always mounts `/dev/mmcblk0p2` and executes `/sbin/init`, this kit places a tiny reversible wrapper at `/sbin/init`:
+---
 
-```text
-UEFI Secure Boot -> AWS BOOTX64.efi (kernel 4.13) -> /sbin/init wrapper
-    |-- microSD / USB labeled "DEEPLENS_OS" present -> pivot_root -> Alpine Linux 3.25+
-    `-- microSD / USB unplugged or mount fails      -> exec /lib/systemd/systemd (Stock Ubuntu 16.04)
-```
+## Track 1: Zero-Hardware Revival (Alpine Linux 3.25+)
 
-**Instant Recovery:** Unplug the microSD card or USB drive and reboot to fall straight back to stock Ubuntu 16.04.
-
-## Quick Start (Track 1: Zero-Hardware Revival)
-
-1. Plug a **2 GB or larger microSD card or USB flash drive** into your DeepLens (its contents will be wiped).
-2. Copy `install-alpine.sh` onto your DeepLens (running stock Ubuntu 16.04) and run it as root:
+1. Plug a **2 GB+ microSD card or USB flash drive** into your DeepLens running stock Ubuntu 16.04.
+2. Run the installer as root (replace `/dev/mmcblk2` with your target device from `lsblk`; `/dev/mmcblk0` internal eMMC is protected):
    ```bash
    sudo bash install-alpine.sh --device /dev/mmcblk2
-   ```
-   *(Use `lsblk` first to confirm whether your card/USB is `/dev/mmcblk2` or `/dev/sda`. The script refuses to touch internal eMMC `/dev/mmcblk0`.)*
-3. Reboot:
-   ```bash
    sudo reboot
    ```
-4. SSH into your DeepLens as `root` (with the SSH key or password you chose during install).
+3. To revert to stock Ubuntu 16.04 anytime, eject the card/USB and reboot (or run `sudo bash uninstall.sh` from stock Ubuntu).
 
-## Uninstall / Revert to Stock
+---
 
-Eject the microSD/USB drive, boot into stock Ubuntu 16.04, and run:
-```bash
-sudo bash uninstall.sh
-```
+## Track 2: Full UEFI Secure Boot Unlock (Hardware-Verified)
 
-## Track 2: Full UEFI Secure Boot Unlock (Hardware-Verified!)
+Verified on retail AWS DeepLens (`DEEPCAM-MB REV:2.0`, `MX25U6473F` 1.8V SPI) booting **Ubuntu Server 24.04.5 LTS** natively:
 
-If you have a **CH341A + 1.8V SPI adapter** and want to install **Ubuntu 24.04, Debian, Proxmox, or any modern x86-64 OS** directly with a modern Linux 6.x kernel, `tools/deeplens_obb_patcher.py` is **hardware-verified on retail AWS DeepLens (`DEEPCAM-MB REV:2.0`)**:
-
-1. Dump your own unit's 8 MB `MX25U6473F` chip twice with `flashrom` (confirm matching SHA-256 and `Status Register = 0x40`):
+1. **Stage 1** (1.8V CH341A clipped to `MX25U6473F` — double-dumps, patches your own `OBB`, flashes & SHA-256 verifies):
    ```bash
-   flashrom -p ch341a_spi -c "MX25U6435E/F" -r stock_backup.bin
+   python3 tools/deeplens_unlock.py --stage 1 --workdir ./my_deeplens
    ```
-2. Patch **only** your own dump (preserves your CPU-unique Intel TXE `AFSP` keys):
+2. Unclip and power on -> DeepLens boots into **`Administer Secure Boot`** -> set **`Enforce Secure Boot`** to **`<Disabled>`** -> press **`F10`** to Save & Reset -> confirm **`Secure Boot Status: Disabled`**.
+3. **Stage 2** (re-clip — restores ONLY stock `OBB` `0x386000`–`0x6fefff` while keeping `AFSP` `Secure Boot: Disabled` untouched):
    ```bash
-   python3 tools/deeplens_obb_patcher.py stock_backup.bin unlocked_bios.bin
+   python3 tools/deeplens_unlock.py --stage 2 --workdir ./my_deeplens
    ```
-3. Flash `unlocked_bios.bin` back and verify with `flashrom`:
-   ```bash
-   flashrom -p ch341a_spi -c "MX25U6435E/F" -w unlocked_bios.bin
-   ```
-4. Boot into UEFI Front Page (`F2`/`Esc`) -> **`Administer Secure Boot`** -> set **`Enforce Secure Boot`** to **`<Disabled>`** -> press **`F10`** to Save & Reset.
-5. **`Secure Boot Status`** now stays **`Disabled`** permanently and you can boot any standard x86-64 USB installer!
+4. Unclip, plug in any **Ubuntu 24.04 / Debian / Proxmox** USB installer, open Boot Manager (`F2`/`Esc` or `sudo systemctl reboot --firmware-setup` from Ubuntu 16.04), and install!
 
-See [docs/FIRMWARE_MAP.md](docs/FIRMWARE_MAP.md) for the complete hardware and UEFI reverse-engineering map (`MX25U6473F` 1.8V SPI chip, Intel TXE per-unit `AFSP` HMAC keys, why wiping `PK` in `_FDC` fails, and the exact 4-byte `BdsDxe` + `VariableRuntimeDxe` patch).
+---
 
-> **Warning:** Never flash another DeepLens's BIOS `.bin` onto your board. Each unit seals its `AFSP` NVRAM (`0x6ff000`) with a CPU-unique Intel TXE key. Always dump your own chip twice (matching SHA-256) with a **1.8V SPI adapter** before modifying anything.
+## Repository Contents
+
+* [docs/UNLOCK_GUIDE.md](docs/UNLOCK_GUIDE.md) — Complete public guide with all hardware IDs, flags, offsets, and walkthroughs.
+* [docs/FIRMWARE_MAP.md](docs/FIRMWARE_MAP.md) — Raw SPI layout, `MX25U6473F` `SR=0x40` (`QE=1`) warnings, and UKI `.cmdline` breakdown.
+* [tools/deeplens_unlock.py](tools/deeplens_unlock.py) — 1-command interactive 2-stage CH341A unlocker.
+* [tools/deeplens_obb_patcher.py](tools/deeplens_obb_patcher.py) — Standalone offline 4-byte `OBB` patcher (`BdsDxe+0x24ff8` + `VariableRuntimeDxe+0x79e3`).
+* [install-alpine.sh](install-alpine.sh) & [uninstall.sh](uninstall.sh) — Zero-hardware reversible Alpine Linux `pivot_root` kit.
