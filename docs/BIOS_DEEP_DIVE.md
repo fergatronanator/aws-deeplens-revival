@@ -142,3 +142,38 @@ When repacking the modified 6,918,160-byte `OBB` back into `0x386078`:
 * **`tools/deeplens_obb_patcher.py`** — Offline Python 3 patcher (zero external dependencies). Takes your own `stock_backup.bin`, applies both 2-byte patches, rebuilds the exact UEFI LZMA1 header and FFS checksums, and self-verifies before writing.
 * **`tools/deeplens_unlock.py`** — Guided 2-stage `flashrom` + patcher wrapper (`--stage 1` to double-dump, patch, flash, and verify; `--stage 2` to restore stock `OBB` while keeping `AFSP` unlocked).
 * **`install-alpine.sh` / `uninstall.sh`** — Zero-hardware `pivot_root` revival kit for users who don't own an SPI programmer.
+---
+
+## 9. Live Ubuntu 24.04.5 LTS Verification (`flashrom -p internal` & Hardware Support)
+
+Once unlocked and running native **Ubuntu Server 24.04.5 LTS** (`Linux 6.8.0-139-generic`, `mokutil --sb-state` -> `SecureBoot disabled`, Kernel Lockdown -> `[none]`), a read-only `flashrom -p internal -V` probe confirms **why software-only BIOS flashing from Linux is blocked** and why the external CH341A programmer is required:
+
+```text
+Found chipset "Intel Apollo Lake" with PCI ID 8086:5ae8.
+BIOS_SPI_BC = 0x2aa: BIOS Interface Lock-Down: enabled, Boot BIOS Straps: 0x0 (SPI)
+BIOS_CNTL = 0xaa: BIOS Lock Enable: enabled, BIOS Write Enable: disabled
+Warning: BIOS region SMM protection is enabled!
+Warning: Setting BIOS Control at 0xdc from 0xaa to 0x89 failed.
+HSFS: FDONE=1, FCERR=0, AEL=0, BERASE=0, SCIP=0, FDOPSS=1, FDV=1, FLOCKDN=1
+SPI Configuration is locked down.
+0x54: 0x00000000 FREG0: Flash Descriptor region (0x00000000-0x00000fff) is read-only.
+0x58: 0x06fe0001 FREG1: BIOS region (0x00001000-0x006fefff) is read-write.
+0x68: 0x07fe06ff FREG5: Device Expansion region (0x006ff000-0x007fefff) is locked.
+```
+
+* **`BLE=1`, `SMM_BWP=1`, and `FLOCKDN=1`** lock out all OS-level writes to `FREG1` (`OBB`) at runtime, even though the Flash Descriptor (`FLMSTR1`) permits host writes.
+* **`FREG5` (`0x6FF000`–`0x7FEFFF`, Intel TXE `AFSP`) is locked** from host SPI reads/writes, so only an external SPI programmer can capture a complete 8 MB recovery backup.
+* **Live unlocked `efivars` state:** `SecureBootEnforce-59d1c24f-50f1-401a-b101-f33e0daed443` reads `17 00 00 00 00` (Disabled, `NV+BS+RT+HR`), confirming the change persists cleanly in NVRAM after restoring stock `OBB`.
+
+### Hardware Compatibility on Ubuntu Server 24.04.5 LTS (`Linux 6.8`)
+
+| Component | Hardware Detected | Ubuntu 24.04.5 Out-of-the-Box Status |
+| :--- | :--- | :--- |
+| **CPU** | Intel Atom E3930 (2C/2T, 1.3–1.8 GHz, x86-64) | Works natively |
+| **RAM** | 8 GB (7.6 GiB usable) | Works natively |
+| **Internal Storage** | 16 GB eMMC (`mmcblk1`, HS400, 14.7 GiB) | Works natively |
+| **microSD Slot** | Intel SDXC/MMC (`00:1b.0`, `mmc0`) | Works natively |
+| **GPU / QuickSync** | Intel HD Graphics 500 (`8086:5a85`) | Works natively (`/dev/dri/card1` + `/dev/dri/renderD128` VA-API) |
+| **Wi-Fi 5 + BT** | Marvell 88W8997 2x2 802.11ac (`1b4b:2b42`, `mwifiex_pcie`) | Works natively (firmware loads automatically as `wls1`) |
+| **USB 3.0 & HDMI** | Intel xHCI (`8086:5aa8`) + Micro-HDMI | Works natively (USB Ethernet, keyboards, drives) |
+| **Built-in 4MP Camera** | Vendor-specific USB (`29fe:b00c`) | Does **not** expose `/dev/video0` (requires proprietary AWS camera stack) |
