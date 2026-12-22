@@ -176,7 +176,7 @@ SPI Configuration is locked down.
 | **GPU / QuickSync** | Intel HD Graphics 500 (`8086:5a85`) | Works natively (`/dev/dri/card1` + `/dev/dri/renderD128` VA-API) |
 | **Wi-Fi 5 + BT** | Marvell 88W8997 2x2 802.11ac (`1b4b:2b42`, `mwifiex_pcie`) | Works natively (firmware loads automatically as `wls1`) |
 | **USB 3.0 & HDMI** | Intel xHCI (`8086:5aa8`) + Micro-HDMI | Works natively (USB Ethernet, keyboards, drives) |
-| **Built-in 4MP Camera** | GEO Semi Condor GC6500 + OV4689 (`29fe:b00c` -> `29fe:4d53`) | **Works natively as UVC 1.10 `/dev/video0`** (up to 2688×1520 @ 30fps) after loading firmware with `mxcam` |
+| **Built-in 4MP Camera** | GEO Semi Condor GC6500 + OV4689 (`29fe:b00c` -> `29fe:4d53`) | Enumerates as UVC 1.10 `/dev/video0` after `mxcam` boot, but stock `app_2ch.json` (`IPCAM` MUX/H.264 mode) returns 0 frames to plain `v4l2-ctl` (requires `mxuvc` or a UVC-only JSON config) |
 ### Post-Install Hardware Fixes for Ubuntu 24.04 LTS (`Linux 6.8`)
 
 1. **Fix Boot-Time Kernel Oops (`snd_soc_tlv320aic31xx`):**
@@ -201,3 +201,10 @@ SPI Configuration is locked down.
 
 4. **Thermals:**
    The DeepLens is **completely fanless** (passive aluminum heatsink) and idles around **35–36 °C** on Ubuntu Server 24.04.5 LTS.
+
+5. **Fix Reboot / Shutdown Stall (`reboot=pci`):**
+   On Ubuntu 24.04 (`Linux 6.8`), `systemd-shutdown` finishes cleanly (`Journal stopped`), but the kernel's default ACPI/EFI hardware reset hangs on Apollo Lake InsydeH2O `1.0.3`. Add `reboot=pci` to `GRUB_CMDLINE_LINUX_DEFAULT` in `/etc/default/grub` and run `sudo update-grub`:
+   ```bash
+   sudo sed -i 's/GRUB_CMDLINE_LINUX_DEFAULT="\([^"]*\)"/GRUB_CMDLINE_LINUX_DEFAULT="\1 reboot=pci"/' /etc/default/grub
+   sudo update-grub
+   ```
