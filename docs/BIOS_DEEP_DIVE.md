@@ -176,4 +176,28 @@ SPI Configuration is locked down.
 | **GPU / QuickSync** | Intel HD Graphics 500 (`8086:5a85`) | Works natively (`/dev/dri/card1` + `/dev/dri/renderD128` VA-API) |
 | **Wi-Fi 5 + BT** | Marvell 88W8997 2x2 802.11ac (`1b4b:2b42`, `mwifiex_pcie`) | Works natively (firmware loads automatically as `wls1`) |
 | **USB 3.0 & HDMI** | Intel xHCI (`8086:5aa8`) + Micro-HDMI | Works natively (USB Ethernet, keyboards, drives) |
-| **Built-in 4MP Camera** | Vendor-specific USB (`29fe:b00c`) | Does **not** expose `/dev/video0` (requires proprietary AWS camera stack) |
+| **Built-in 4MP Camera** | GEO Semi Condor GC6500 + OV4689 (`29fe:b00c` -> `29fe:4d53`) | **Works natively as UVC 1.10 `/dev/video0`** (up to 2688×1520 @ 30fps) after loading firmware with `mxcam` |
+### Post-Install Hardware Fixes for Ubuntu 24.04 LTS (`Linux 6.8`)
+
+1. **Fix Boot-Time Kernel Oops (`snd_soc_tlv320aic31xx`):**
+   On Linux 6.8, the TI audio codec (`i2c-10TI3100:00`) triggers a `NULL pointer dereference` in `aic31xx_i2c_probe` on every boot and kills a `udev` worker. Blacklist it to keep the kernel clean and untainted:
+   ```bash
+   echo "blacklist snd_soc_tlv320aic31xx" | sudo tee /etc/modprobe.d/blacklist-deeplens-audio.conf
+   sudo update-initramfs -u
+   ```
+
+2. **Disable `s2idle` Suspend (Prevents Hard Hang):**
+   The DeepLens firmware only exposes `s2idle` (no ACPI S3 `deep` sleep), and resuming from `s2idle` hangs userspace/eMMC on Linux 6.8. Mask sleep targets on headless installs:
+   ```bash
+   sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target
+   ```
+
+3. **Enable the Built-In 4MP UVC Camera (`/dev/video0`):**
+   The built-in OmniVision OV4689 + GEO Semi Condor GC6500 camera boots as USB `29fe:b00c` (no firmware loaded). Copy `/opt/awscam/camera/installed/bin/mxcam` (a **statically linked** x86-64 binary with zero library dependencies) and the 3 firmware files from `/opt/awscam/camera/fw/` off your own stock DeepLens eMMC/factory image into `/opt/deeplens-cam/`, then run:
+   ```bash
+   sudo /opt/deeplens-cam/mxcam boot      /opt/deeplens-cam/fw/gc6500_ddrboot_no_audio_fw.img      /opt/deeplens-cam/fw/app_2ch.json      /opt/deeplens-cam/fw/sensor_ov4689_intelAI_le.bin
+   ```
+   The camera immediately re-enumerates as `29fe:4d53` (`GEO Semi Condor`, UVC 1.10) on `/dev/video0` (supports `NV12` / `GREY` up to `2688x1520` @ 30fps). Wrap that command in a `oneshot` systemd unit (`deeplens-camera.service`) to bring `/dev/video0` up automatically on every boot.
+
+4. **Thermals:**
+   The DeepLens is **completely fanless** (passive aluminum heatsink) and idles around **35–36 °C** on Ubuntu Server 24.04.5 LTS.
