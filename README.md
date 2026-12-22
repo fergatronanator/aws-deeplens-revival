@@ -41,6 +41,7 @@ Verified on retail AWS DeepLens (`DEEPCAM-MB REV:2.0`, `MX25U6473F` 1.8V SPI) bo
 ## Repository Contents
 
 * [docs/UNLOCK_GUIDE.md](docs/UNLOCK_GUIDE.md) — Complete public guide with all hardware IDs, flags, offsets, and walkthroughs.
+* [docs/BIOS_DEEP_DIVE.md](docs/BIOS_DEEP_DIVE.md) — Deep technical reference: what Amazon locked down, exact UEFI GUIDs/flags, x86-64 disassembly, SPI/TXE/AFSP map, and pitfalls.
 * [docs/FIRMWARE_MAP.md](docs/FIRMWARE_MAP.md) — Raw SPI layout, `MX25U6473F` `SR=0x40` (`QE=1`) warnings, and UKI `.cmdline` breakdown.
 * [tools/deeplens_unlock.py](tools/deeplens_unlock.py) — 1-command interactive 2-stage CH341A unlocker.
 * [tools/deeplens_obb_patcher.py](tools/deeplens_obb_patcher.py) — Standalone offline 4-byte `OBB` patcher (`BdsDxe+0x24ff8` + `VariableRuntimeDxe+0x79e3`).

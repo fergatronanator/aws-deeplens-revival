@@ -6,6 +6,8 @@ The catch: AWS discontinued DeepLens and locked UEFI Secure Boot to an end-of-li
 
 ---
 
+> **Want the full reverse-engineering breakdown?** See [BIOS_DEEP_DIVE.md](BIOS_DEEP_DIVE.md) for the exact InsydeH2O BIOS version (`APL.1.0.3`), AWS X.509 certificates, UEFI variable GUIDs (`59d1c24f-50f1-401a-b101-f33e0daed443`), full x86-64 disassembly, and why common shortcuts fail.
+
 ## Which Track Should You Pick?
 
 | Feature | Track 1: Zero-Hardware (`pivot_root`) | Track 2: Full BIOS Unlock (CH341A + 1.8V) |
