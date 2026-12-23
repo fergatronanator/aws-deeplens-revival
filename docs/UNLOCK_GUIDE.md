@@ -64,6 +64,13 @@ Once you toggle **`Enforce Secure Boot` -> `<Disabled>`** and save (`F10`), **`S
 * **`flashrom`** (Windows x64 users: install WinUSB for `VID 1A86 / PID 5512` via Zadig)
 * Python 3.8+ (uses built-in `lzma`, no pip packages required)
 
+### Step 0 (Recommended Before Wiping eMMC): Back Up 4MP Camera Firmware
+Before erasing stock Ubuntu 16.04, back up your unit's proprietary `/opt/awscam/camera/` files (`mxcam`, `mxuvc`, and `fw/`) to a USB drive so you keep your own copy:
+```bash
+bash tools/extract_camera_fw.sh --live --out /media/usb/deeplens_camera_fw
+```
+*(Already wiped your eMMC? You can also extract the same files offline on Linux/WSL from an official factory image: `sudo bash tools/extract_camera_fw.sh --image DeepLens_image_1.3.22.bin --out ./deeplens_camera_fw`.)*
+
 ### Stage 1: Backup, Patch, and Disable Secure Boot
 1. Unplug wall power from your DeepLens and clip the **1.8V** SOIC-8 clip onto `MX25U6473F` (red wire on the pin 1 dot by the thick white L silkscreen).
 2. Run Stage 1:

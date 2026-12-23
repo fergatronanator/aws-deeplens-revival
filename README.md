@@ -65,8 +65,13 @@ Stock DeepLens hides every Secure Boot setting in BIOS and blocks non-Amazon boo
 | :---: | :---: |
 | <img src="docs/images/08-deeplens-administer-secure-boot-unlocked.jpg" alt="Unlocked Administer Secure Boot menu" width="420" /> | <img src="docs/images/09-deeplens-boot-manager-usb.jpg" alt="UEFI Boot Manager showing USB installer" width="420" /> |
 
-### The 4-Step Unlock Flow
+### The Unlock Flow
 
+0. **Back up the 4MP camera firmware first (recommended before wiping eMMC):** On your running stock DeepLens (Ubuntu 16.04), copy the proprietary camera files onto a USB drive (or pull them later from a local `DeepLens_image_1.3.22.bin` with `--image`):
+   ```bash
+   bash tools/extract_camera_fw.sh --live --out /media/usb/deeplens_camera_fw
+   ```
+   *(Creates a portable `deeplens_camera_fw.tar.gz` and verifies SHA-256 checksums. Keep this backup private.)*
 1. **Stage 1** (clip onto `MX25U6473F` with 1.8V adapter — double-dumps, patches your own `OBB`, flashes, and SHA-256 verifies):
    ```bash
    python3 tools/deeplens_unlock.py --stage 1 --workdir ./my_deeplens
@@ -97,7 +102,7 @@ sudo sed -i 's/GRUB_CMDLINE_LINUX_DEFAULT="\([^"]*\)"/GRUB_CMDLINE_LINUX_DEFAULT
 sudo update-grub
 ```
 
-> **4MP Camera Note:** Wi-Fi 5, Intel HD 500 QuickSync (`/dev/dri/renderD128`), eMMC, microSD, USB 3.0, and HDMI all work out of the box on Ubuntu 24.04. The built-in 4MP camera (`GEO Semi Condor 29fe:b00c`) does **not** stream natively on mainline Linux 6.x without its proprietary firmware + a `uvcvideo` patch for GEO Semi's `MUX` GUID. If you want to tinker with it later, **back up `/opt/awscam/camera/` off your stock eMMC before wiping it.**
+> **4MP Camera Note:** Wi-Fi 5, Intel HD 500 QuickSync (`/dev/dri/renderD128`), eMMC, microSD, USB 3.0, and HDMI all work out of the box on Ubuntu 24.04. The built-in 4MP camera (`GEO Semi Condor 29fe:b00c`) does **not** stream natively on mainline Linux 6.x without its proprietary firmware + a `uvcvideo` patch for GEO Semi's `MUX` GUID. Use `tools/extract_camera_fw.sh` (Step 0 above) to back up your own copy of `/opt/awscam/camera/` before wiping eMMC, or extract it offline with `sudo bash tools/extract_camera_fw.sh --image DeepLens_image_1.3.22.bin`.
 
 ---
 
@@ -106,5 +111,5 @@ sudo update-grub
 * **Full Walkthrough:** [docs/UNLOCK_GUIDE.md](docs/UNLOCK_GUIDE.md) — step-by-step guide, offsets, and flags
 * **BIOS Deep Dive:** [docs/BIOS_DEEP_DIVE.md](docs/BIOS_DEEP_DIVE.md) — UEFI GUIDs, disassembly, and TXE/AFSP details
 * **Firmware Map:** [docs/FIRMWARE_MAP.md](docs/FIRMWARE_MAP.md) — SPI layout and `MX25U6473F` `SR=0x40` (`QE=1`) warnings
-* **Tools:** [tools/deeplens_unlock.py](tools/deeplens_unlock.py) (2-stage unlocker) · [tools/deeplens_obb_patcher.py](tools/deeplens_obb_patcher.py) (offline patcher) · [install-alpine.sh](install-alpine.sh) / [uninstall.sh](uninstall.sh)
+* **Tools:** [tools/deeplens_unlock.py](tools/deeplens_unlock.py) (2-stage unlocker) · [tools/deeplens_obb_patcher.py](tools/deeplens_obb_patcher.py) (offline patcher) · [tools/extract_camera_fw.sh](tools/extract_camera_fw.sh) (camera firmware backup helper) · [install-alpine.sh](install-alpine.sh) / [uninstall.sh](uninstall.sh)
 * **Blog Story:** [Reviving an Abandoned AWS DeepLens on Fergatron.org](https://fergatron.org/2026/12/23/reviving-aws-deeplens-4-byte-uefi-secure-boot-unlock/)
